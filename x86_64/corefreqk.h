@@ -10468,6 +10468,30 @@ static PROCESSOR_SPECIFIC AMD_Zen5_STXH_Specific[] = {
 	.Latch=LATCH_TGT_RATIO_UNLOCK|LATCH_CLK_RATIO_UNLOCK|LATCH_TURBO_UNLOCK
 	},
 	{
+	.Brand = ZLIST("AMD Ryzen AI Max PRO 490"),
+	.Boost = {+18, 0},
+	.Param.Offset = {100, 0, 0},
+	.CodeNameIdx = CN_GORGON_HALO,
+	.TgtRatioUnlocked = 1,
+	.ClkRatioUnlocked = 0b10,
+	.TurboUnlocked = 0,
+	.UncoreUnlocked = 0,
+	.HSMP_Capable = 0,
+	.Latch=LATCH_TGT_RATIO_UNLOCK|LATCH_CLK_RATIO_UNLOCK|LATCH_TURBO_UNLOCK
+	},
+	{
+	.Brand = ZLIST("AMD Ryzen AI Max PRO 485"),
+	.Boost = {+14, 0},
+	.Param.Offset = {100, 0, 0},
+	.CodeNameIdx = CN_GORGON_HALO,
+	.TgtRatioUnlocked = 1,
+	.ClkRatioUnlocked = 0b10,
+	.TurboUnlocked = 0,
+	.UncoreUnlocked = 0,
+	.HSMP_Capable = 0,
+	.Latch=LATCH_TGT_RATIO_UNLOCK|LATCH_CLK_RATIO_UNLOCK|LATCH_TURBO_UNLOCK
+	},
+	{
 	.Brand = ZLIST( "AMD RYZEN AI MAX+ PRO 395",	\
 			"AMD RYZEN AI MAX+ 395" 	),
 	.Boost = {+21, 0},
