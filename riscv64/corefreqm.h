@@ -39,6 +39,8 @@ typedef void (*CALL_FUNC)(	RO(SHM_STRUCT)*,
 				SLICE_FUNC,
 				unsigned long );
 
+unsigned int CoreFreq_User_Counters_Available(void);
+
 void CallWith_RDTSC_RDPMC(	RO(SHM_STRUCT)*,
 				RW(SHM_STRUCT)*,
 				unsigned int,

@@ -7,6 +7,8 @@
 #define _GNU_SOURCE
 #include <sys/ioctl.h>
 #include <pthread.h>
+#include <setjmp.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <errno.h>
 #include <math.h>
@@ -43,12 +45,73 @@
 		pSlice->Delta.INST -= overhead; 			\
 })
 
+static pthread_mutex_t corefreq_ctr_probe_lock = PTHREAD_MUTEX_INITIALIZER;
+static __thread sigjmp_buf corefreq_ctr_jmpbuf;
+static __thread volatile sig_atomic_t corefreq_ctr_probing = 0;
+
+static void CoreFreq_Sigill_Probe_Handler(int signo)
+{
+	(void) signo;
+	if (corefreq_ctr_probing) {
+		corefreq_ctr_probing = 0;
+		siglongjmp(corefreq_ctr_jmpbuf, 1);
+	}
+}
+
+unsigned int CoreFreq_User_Counters_Available(void)
+{
+	static __thread int cached = -1;
+	if (cached >= 0) {
+		return (unsigned int) cached;
+	}
+
+	struct sigaction sa_new, sa_old;
+	sigset_t unblock_set, old_mask;
+	volatile unsigned long long instret = 0, cycles = 0;
+	int ok = 0;
+
+	sa_new.sa_handler = CoreFreq_Sigill_Probe_Handler;
+	sigemptyset(&sa_new.sa_mask);
+	sa_new.sa_flags = 0;
+
+	sigemptyset(&unblock_set);
+	sigaddset(&unblock_set, SIGILL);
+
+	pthread_mutex_lock(&corefreq_ctr_probe_lock);
+	pthread_sigmask(SIG_UNBLOCK, &unblock_set, &old_mask);
+	if (sigaction(SIGILL, &sa_new, &sa_old) == 0) {
+		if (sigsetjmp(corefreq_ctr_jmpbuf, 1) == 0) {
+			corefreq_ctr_probing = 1;
+			RDINST64(instret);
+			RDPMC64(cycles);
+			corefreq_ctr_probing = 0;
+			ok = 1;
+		} else {
+			corefreq_ctr_probing = 0;
+			ok = 0;
+		}
+		sigaction(SIGILL, &sa_old, NULL);
+	}
+	pthread_sigmask(SIG_SETMASK, &old_mask, NULL);
+	pthread_mutex_unlock(&corefreq_ctr_probe_lock);
+
+	(void) instret;
+	(void) cycles;
+	cached = ok;
+	return (unsigned int) cached;
+}
+
 void CallWith_RDTSC_RDPMC(	RO(SHM_STRUCT) *RO(Shm),
 				RW(SHM_STRUCT) *RW(Shm),
 				unsigned int cpu,
 				SLICE_FUNC SliceFunc,
 				unsigned long arg )
 {
+	if (!CoreFreq_User_Counters_Available()) {
+		CallWith_RDTSC_No_RDPMC(RO(Shm), RW(Shm), cpu, SliceFunc, arg);
+		return;
+	}
+
 	struct SLICE_STRUCT *pSlice = &RO(Shm)->Cpu[cpu].Slice;
 
 	RDTSC64(pSlice->Counter[0].TSC);

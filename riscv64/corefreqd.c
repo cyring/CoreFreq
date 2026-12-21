@@ -577,10 +577,6 @@ static void *Child_Thread(void *arg)
 	RW(SHM_STRUCT) *RW(Shm) = Arg->Ref->RW(Shm);
 	CPU_STRUCT *Cpu = &RO(Shm)->Cpu[cpu];
 
-	CALL_FUNC CallSliceFunc = (CALL_FUNC[2]){
-		CallWith_RDTSC_No_RDPMC,  CallWith_RDTSC_RDPMC
-	}[ RO(Shm)->Proc.Features.PerfMon.CoreCycles > 0 ];
-
 	pthread_t tid = pthread_self();
 	cpu_set_t cpuset;
 	CPU_ZERO(&cpuset);
@@ -588,6 +584,12 @@ static void *Child_Thread(void *arg)
 	if (pthread_setaffinity_np(tid, sizeof(cpu_set_t), &cpuset) != 0) {
 		goto EXIT;
 	}
+
+	CALL_FUNC CallSliceFunc = (CALL_FUNC[2]){
+		CallWith_RDTSC_No_RDPMC,  CallWith_RDTSC_RDPMC
+	}[ (RO(Shm)->Proc.Features.PerfMon.CoreCycles > 0)
+	&& (RO(Shm)->Proc.Features.PerfMon.InstrRetired > 0)
+	&& CoreFreq_User_Counters_Available() ];
 	char *comm = malloc(TASK_COMM_LEN+10+1);
 	if (comm != NULL) {
 		snprintf(comm, TASK_COMM_LEN+10+1, "corefreqd#%u", cpu);
@@ -1733,7 +1735,8 @@ REASON_CODE Core_Manager(REF *Ref)
 	|| (RO(Proc)->Features.RDTSCP == 1) )
 
     #define CONDITION_RDPMC()						\
-	(RO(Proc)->Features.PerfMon.Version >= 1)
+	((RO(Proc)->Features.PerfMon.Version >= 1)			\
+	&& CoreFreq_User_Counters_Available())
 
 	UBENCH_SETUP(CONDITION_RDTSCP(), CONDITION_RDPMC());
 	Print_uBenchmark((Quiet & 0x100));
